@@ -7,7 +7,7 @@
    не отправляет; сетевые запросы ограничены своим origin. */
 "use strict";
 
-var VERSION = "v3-8fe9abe74f";
+var VERSION = "v3-f06b9116b6";
 var CACHE = "slovarnik-" + VERSION;
 var SHELL = [
   "./",
@@ -15,11 +15,14 @@ var SHELL = [
   "./manifest.json",
   "./css/styles.css",
   "./js/words.js",
+  "./js/accents-words.js",
   "./js/ortho.js",
   "./js/srs.js",
   "./js/store.js",
   "./js/ui.js",
   "./js/quiz.js",
+  "./js/accents.js",
+  "./js/accents-ui.js",
   "./js/app.js",
   "./icons/favicon.svg",
   "./icons/icon-192.png",

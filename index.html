@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; child-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#F5F1E8">
-<meta name="description" content="Словарник — локальный тренажёр словарных слов к номеру 9 ЕГЭ">
+<meta name="description" content="Словарник — локальный тренажёр словарных слов и ударений к ЕГЭ">
 <meta name="color-scheme" content="light">
 <meta name="application-name" content="Словарник">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Словарник">
 <meta name="format-detection" content="telephone=no">
-<title>Словарник — словарные слова</title>
+<title>Словарник — словарные слова и ударения</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon-180.png">
@@ -32,6 +32,7 @@
     <nav class="topnav" id="topnav" aria-label="Разделы">
       <a href="#/" data-nav="home">Главная</a>
       <a href="#/words" data-nav="words">Слова</a>
+      <a href="#/accents" data-nav="accents">Ударения</a>
       <a href="#/stats" data-nav="stats">Статистика</a>
       <a href="#/mistakes" data-nav="mistakes">Ошибки</a>
       <a href="#/settings" data-nav="settings">Настройки</a>
@@ -44,6 +45,7 @@
   <nav class="tabbar" id="tabbar" aria-label="Навигация">
     <a href="#/" data-nav="home"><span class="tab-ico"></span><span>Главная</span></a>
     <a href="#/words" data-nav="words"><span class="tab-ico"></span><span>Слова</span></a>
+    <a href="#/accents" data-nav="accents"><span class="tab-ico"></span><span>Ударения</span></a>
     <a href="#/mistakes" data-nav="mistakes"><span class="tab-ico"></span><span>Ошибки</span></a>
     <a href="#/stats" data-nav="stats"><span class="tab-ico"></span><span>Статистика</span></a>
     <a href="#/settings" data-nav="settings"><span class="tab-ico"></span><span>Настройки</span></a>
@@ -54,11 +56,14 @@
 <div id="modal-root"></div>
 
 <script src="js/words.js"></script>
+<script src="js/accents-words.js"></script>
 <script src="js/ortho.js"></script>
 <script src="js/srs.js"></script>
 <script src="js/store.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/quiz.js"></script>
+<script src="js/accents.js"></script>
+<script src="js/accents-ui.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
