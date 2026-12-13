@@ -139,7 +139,7 @@
   }
 
   function fillTabIcons() {
-    var map = { home: "home", words: "book", stats: "chart", settings: "settings", mistakes: "alert" };
+    var map = { home: "home", words: "book", stats: "chart", settings: "settings", mistakes: "alert", accents: "spark" };
     document.querySelectorAll(".tabbar a").forEach(function (a) {
       var k = a.getAttribute("data-nav");
       var ico = a.querySelector(".tab-ico");
@@ -156,7 +156,14 @@
     "#/stats": "stats",
     "#/words": "words",
     "#/mistakes": "mistakes",
-    "#/settings": "settings"
+    "#/settings": "settings",
+    "#/accents": "accents",
+    "#/accents/quiz": "accents-quiz",
+    "#/accents/result": "accents-result",
+    "#/accents/stats": "accents-stats",
+    "#/accents/words": "accents-words",
+    "#/accents/settings": "accents-settings",
+    "#/accents/mistakes": "accents-mistakes"
   };
 
   function currentRoute() {
@@ -166,6 +173,7 @@
   function route() {
     S = Store.state;
     var name = currentRoute();
+    var accent = name.indexOf("accents") === 0;
     if (S.session && (!S.session.queue || !S.session.queue.length)) {
       S.session = null;
       Store.saveNow();
@@ -178,12 +186,22 @@
       location.hash = "#/";
       return;
     }
-    document.body.classList.toggle("quiz-mode", name === "quiz");
+    if (name === "accents-quiz" && !(S.accents && S.accents.session && S.accents.session.queue.length)) {
+      location.hash = "#/accents";
+      return;
+    }
+    if (name === "accents-result" && !AccentsUI.hasResult()) {
+      location.hash = "#/accents";
+      return;
+    }
+    document.body.classList.toggle("quiz-mode", name === "quiz" || name === "accents-quiz");
+    var navName = accent ? "accents" : name;
     document.querySelectorAll("[data-nav]").forEach(function (a) {
-      a.classList.toggle("active", a.getAttribute("data-nav") === name);
+      a.classList.toggle("active", a.getAttribute("data-nav") === navName);
     });
 
-    if (name === "home") renderHome();
+    if (accent) AccentsUI.render(name);
+    else if (name === "home") renderHome();
     else if (name === "quiz") renderQuiz();
     else if (name === "result") renderResult();
     else if (name === "stats") renderStats();
@@ -311,6 +329,17 @@
         "</div>";
     }
 
+    var accentCount = (window.ACCENTS_DB && window.ACCENTS_DB.meta && typeof window.ACCENTS_DB.meta.form_count === "number")
+      ? window.ACCENTS_DB.meta.form_count : 0;
+    var accentPromo = '<section class="card accent-promo">' +
+      '<div class="accent-promo-text">' +
+        '<div class="eyebrow">Второй тренажёр</div>' +
+        '<h2>Ударения — задание 4</h2>' +
+        '<p class="lead">' + accentCount + ' слов и форм с нормативным ударением. Отдельная статистика, повторение ошибок и клик по гласной.</p>' +
+      '</div>' +
+      '<a class="btn btn-primary" href="#/accents">Перейти к ударениям</a>' +
+    '</section>';
+
     main.innerHTML =
       '<div class="screen">' +
         '<div class="home-head">' +
@@ -334,6 +363,8 @@
             '<div class="ring-label"><div class="big">' + pct + '%</div><div class="cap">освоено</div></div>' +
           "</div>" +
         "</section>" +
+
+        accentPromo +
 
         resumeHtml +
 
@@ -888,7 +919,7 @@
         '<section class="card setting">' +
           '<div class="setting-head"><div><h3>О приложении</h3><p>Словарник — локальный тренажёр словарных слов к заданию 9 ЕГЭ. Работает без интернета и без аккаунта.</p></div></div>' +
           '<div class="setting-body small muted">' +
-            "Версия 1.1 · база: основной список ФИПИ (193 группы) и дополнительный список Цыбулько–Дощинского (64 группы)." +
+            "Версия 1.2 · словарные слова: основной список ФИПИ (193 группы) и дополнительный список Цыбулько–Дощинского (64 группы). Ударения: 191 группа и 219 форм по орфоэпическому списку ФИПИ – 2026." +
             '<div class="note">Проверяемая буква подбирается автоматически по правилам русской орфографии; в карточке слова её можно изменить вручную.</div>' +
           "</div>" +
         "</section>" +

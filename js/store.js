@@ -36,7 +36,14 @@
       history: [],
       session: null,
       overrides: {},
-      totals: { answers: 0, correct: 0 }
+      totals: { answers: 0, correct: 0 },
+      accents: {
+        settings: { count: 20, shuffle: true, srs: true, onlyMistakes: false },
+        progress: {},
+        history: [],
+        session: null,
+        totals: { answers: 0, correct: 0 }
+      }
     };
   }
 
@@ -62,6 +69,30 @@
       });
     });
     return set;
+  }
+
+  /* Проверка форм ударений по загруженной базе. */
+  function knownAccentForms() {
+    var set = {};
+    var db = global.ACCENTS_DB;
+    if (!db || !Array.isArray(db.entries)) return set;
+    db.entries.forEach(function (e) {
+      if (!e || !Array.isArray(e.forms)) return;
+      e.forms.forEach(function (f) {
+        set[f.form + "#" + f.stress] = { entry: e, form: f };
+      });
+    });
+    return set;
+  }
+
+  /* База ударений считается доступной, только если загружен непустой список. */
+  function accentDbAvailable() {
+    var db = global.ACCENTS_DB;
+    if (!db || !Array.isArray(db.entries) || !db.entries.length) return false;
+    for (var i = 0; i < db.entries.length; i++) {
+      if (!db.entries[i] || !Array.isArray(db.entries[i].forms)) return false;
+    }
+    return true;
   }
 
   /* Приведение любых входных данных к безопасной схеме. */
@@ -151,6 +182,113 @@
           answers: Array.isArray(sess.answers) ? sess.answers.filter(isObj).slice(-500) : [],
           config: isObj(sess.config) ? sess.config : {}
         };
+      }
+    }
+
+    /* ---------- Ударения: отдельная ветка, не связанная со словами ---------- */
+    var accForms = knownAccentForms();
+    var accDb = accentDbAvailable();
+    if (isObj(raw.accents)) {
+      var ra = raw.accents;
+
+      if (isObj(ra.settings)) {
+        var ast = ra.settings;
+        s.accents.settings.count = Math.max(4, Math.min(409, Math.round(num(ast.count, 20))));
+        s.accents.settings.shuffle = ast.shuffle !== false;
+        s.accents.settings.srs = ast.srs !== false;
+        s.accents.settings.onlyMistakes = !!ast.onlyMistakes;
+      }
+
+      if (!accDb) {
+        /* База временно недоступна: сохраняем данные как есть, чтобы не потерять
+           прогресс. При следующей загрузке с доступной базой они будут проверены. */
+        s.accents.progress = isObj(ra.progress) ? ra.progress : {};
+        s.accents.history = Array.isArray(ra.history) ? ra.history.slice(-120) : [];
+        s.accents.session = isObj(ra.session) ? ra.session : null;
+        s.accents.totals = isObj(ra.totals) ? ra.totals : { answers: 0, correct: 0 };
+      } else {
+        if (isObj(ra.progress)) {
+          Object.keys(ra.progress).forEach(function (fid) {
+            if (!accForms[fid]) return;
+            var r = ra.progress[fid];
+            if (!isObj(r)) return;
+            s.accents.progress[fid] = {
+              attempts: Math.max(0, Math.round(num(r.attempts, 0))),
+              correct: Math.max(0, Math.round(num(r.correct, 0))),
+              wrong: Math.max(0, Math.round(num(r.wrong, 0))),
+              streak: Math.max(0, Math.round(num(r.streak, 0))),
+              box: Math.max(0, Math.min(5, Math.round(num(r.box, 0)))),
+              due: num(r.due, 0),
+              last: num(r.last, 0)
+            };
+          });
+        }
+
+        if (Array.isArray(ra.history)) {
+          s.accents.history = ra.history.slice(-120).filter(isObj).map(function (h) {
+            return {
+              id: String(h.id || ""),
+              at: num(h.at, 0),
+              total: Math.max(0, Math.round(num(h.total, 0))),
+              correct: Math.max(0, Math.round(num(h.correct, 0))),
+              wrong: Math.max(0, Math.round(num(h.wrong, 0))),
+              seconds: Math.max(0, Math.round(num(h.seconds, 0))),
+              mode: "accent"
+            };
+          });
+        }
+
+        if (isObj(ra.totals)) {
+          s.accents.totals.answers = Math.max(0, Math.round(num(ra.totals.answers, 0)));
+          s.accents.totals.correct = Math.max(0, Math.round(num(ra.totals.correct, 0)));
+        }
+
+        if (isObj(ra.session) && Array.isArray(ra.session.queue) && ra.session.queue.length) {
+          var as = ra.session;
+          var aq = [];
+          as.queue.forEach(function (it) {
+            if (!isObj(it) || !accForms[it.fid]) return;
+            var src = accForms[it.fid];
+            aq.push({
+              fid: it.fid,
+              entryId: src.entry.id,
+              form: src.form.form,
+              stress: src.form.stress,
+              note: src.form.note || "",
+              hint: src.form.hint || "",
+              section: src.entry.section,
+              attempt: Math.max(0, Math.round(num(it.attempt, 0))),
+              repeat: !!it.repeat
+            });
+          });
+          var aa = [];
+          if (Array.isArray(as.answers)) {
+            as.answers.slice(-500).forEach(function (a) {
+              if (!isObj(a) || !accForms[a.fid]) return;
+              aa.push({
+                fid: String(a.fid),
+                form: String(a.form || ""),
+                stress: Math.max(0, Math.round(num(a.stress, 0))),
+                given: Math.max(0, Math.round(num(a.given, 0))),
+                ok: !!a.ok,
+                repeat: !!a.repeat,
+                at: num(a.at, 0)
+              });
+            });
+          }
+          if (aq.length) {
+            s.accents.session = {
+              id: String(as.id || ""),
+              startedAt: num(as.startedAt, Date.now()),
+              planned: Math.max(aq.length, Math.round(num(as.planned, aq.length))),
+              done: Math.max(0, Math.round(num(as.done, 0))),
+              queue: aq,
+              answers: aa,
+              answered: !!(as.answered && aa.length),
+              config: isObj(as.config) ? as.config : {}
+            };
+          }
+        }
       }
     }
 
@@ -341,6 +479,14 @@
     return saveNow();
   }
 
+  /* Сброс только прогресса ударений: словарные слова и их статистика не меняются. */
+  function resetAccents() {
+    if (!state) return Promise.resolve(false);
+    var fresh = defaults().accents;
+    state.accents = fresh;
+    return saveNow();
+  }
+
   /* ---------- Экспорт / импорт ---------- */
   function exportObject() {
     return {
@@ -417,6 +563,7 @@
     touch: touch,
     flush: flush,
     reset: reset,
+    resetAccents: resetAccents,
     exportText: exportText,
     parseImport: parseImport,
     applyImport: applyImport,
