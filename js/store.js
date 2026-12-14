@@ -30,7 +30,8 @@
         srs: true,
         onlyMistakes: false,
         onlyUnmastered: false,
-        showKeyboard: true
+        showKeyboard: true,
+        keyboardLayout: "alphabet"
       },
       progress: {},
       history: [],
@@ -119,6 +120,7 @@
       s.settings.onlyMistakes = !!st.onlyMistakes;
       s.settings.onlyUnmastered = !!st.onlyUnmastered;
       s.settings.showKeyboard = st.showKeyboard !== false;
+      s.settings.keyboardLayout = st.keyboardLayout === "ytsuken" ? "ytsuken" : "alphabet";
     }
 
     var forms = knownForms();
@@ -494,6 +496,7 @@
       schema: SCHEMA,
       exportedAt: new Date().toISOString(),
       words: global.SLOVA_DB ? global.SLOVA_DB.meta.version : 1,
+      theme: global.Theme ? global.Theme.exportData() : null,
       state: clone(state)
     };
   }
@@ -512,11 +515,11 @@
     if (data && data.app === "slovarnik" && data.state) {
       var s = sanitize(data.state);
       var n = Object.keys(s.progress).length;
-      return { ok: true, state: s, words: n, exportedAt: data.exportedAt || null };
+      return { ok: true, state: s, words: n, exportedAt: data.exportedAt || null, theme: data.theme || null };
     }
     if (data && isObj(data) && isObj(data.progress) && isObj(data.settings)) {
       var s2 = sanitize(data);
-      return { ok: true, state: s2, words: Object.keys(s2.progress).length, exportedAt: null };
+      return { ok: true, state: s2, words: Object.keys(s2.progress).length, exportedAt: null, theme: null };
     }
     return { ok: false, error: "В файле нет данных Словарника." };
   }

@@ -9,6 +9,7 @@
   var wordsLetter = "";
   var wordsStatus = "";
   var wordsReveal = true;
+  var statsScope = "all";
   var swReg = null;
   var swReloading = false;
   var hadSWController = false;
@@ -41,6 +42,9 @@
         if (currentRoute() === "settings") renderSettings();
       });
       window.addEventListener("hashchange", route);
+      document.addEventListener("themechange", function () {
+        if (currentRoute() === "settings") renderSettings();
+      });
       window.addEventListener("pagehide", function () { Store.flush(); });
       document.addEventListener("visibilitychange", function () {
         if (document.visibilityState === "hidden") Store.flush();
@@ -518,11 +522,23 @@
   }
 
   function keyboardHTML() {
-    var letters = "абвгдеёжзиклмнопрстуфхцчшщэюя".split("");
-    return '<div class="keyboard" role="group" aria-label="Экранная клавиатура">' +
-      letters.map(function (l) {
-        return '<button type="button" data-act="key" data-letter="' + l + '">' + l + "</button>";
-      }).join("") + "</div>";
+    var layout = S && S.settings && S.settings.keyboardLayout === "ytsuken" ? "ytsuken" : "alphabet";
+    var rows = window.Keyboard
+      ? Keyboard.rows(layout)
+      : [String(Quiz.ALPHABET || "").split("")];
+    function key(l) {
+      return '<button type="button" data-act="key" data-letter="' + l + '">' + l + "</button>";
+    }
+    if (layout === "ytsuken") {
+      return '<div class="keyboard keyboard-ytsuken" role="group" aria-label="Экранная клавиатура">' +
+        rows.map(function (row) {
+          return '<div class="keyboard-row">' + row.map(key).join("") + "</div>";
+        }).join("") + "</div>";
+    }
+    var flat = [];
+    rows.forEach(function (row) { flat = flat.concat(row); });
+    return '<div class="keyboard keyboard-alphabet" role="group" aria-label="Экранная клавиатура">' +
+      flat.map(key).join("") + "</div>";
   }
 
   function submitAnswer() {
@@ -616,6 +632,39 @@
   }
 
   /* ---------- Статистика ---------- */
+  function answerStatsHtml() {
+    var scope = statsScope === "words" || statsScope === "accents" ? statsScope : "all";
+    var v = Stats.view(S, scope);
+    var barLabel = "Правильных ответов " + v.correctPct + "%, неправильных " + v.wrongPct + "%";
+    var scopes = [
+      { k: "all", t: "Всё приложение", s: "Всё" },
+      { k: "words", t: "Словарные слова", s: "Слова" },
+      { k: "accents", t: "Ударения", s: "Ударения" }
+    ];
+    return '<div class="section-head"><h2>Результаты ответов</h2><span class="small muted">все попытки</span></div>' +
+      '<div class="card pad answer-card">' +
+        '<div class="segmented stats-scope" role="tablist" aria-label="Раздел статистики">' +
+          scopes.map(function (sc) {
+            return '<button role="tab" aria-label="' + sc.t + '" aria-selected="' + (scope === sc.k ? "true" : "false") + '" data-act="stats-scope" data-scope="' + sc.k + '" class="' + (scope === sc.k ? "active" : "") + '">' +
+              '<span class="scope-long">' + sc.t + '</span><span class="scope-short">' + sc.s + "</span></button>";
+          }).join("") +
+        "</div>" +
+        '<div class="answer-head">' +
+          '<div><div class="answer-total">' + v.answers + '</div><div class="small muted">всего ответов · ' + esc(Stats.label(scope)) + "</div></div>" +
+          '<div class="answer-acc"><div class="answer-pct">' + v.correctPct + '%</div><div class="small muted">правильных</div></div>' +
+        "</div>" +
+        '<div class="answer-bar" role="img" aria-label="' + esc(barLabel) + '">' +
+          (v.correct ? '<i class="ok" style="width:' + v.correctPct + '%"></i>' : "") +
+          (v.wrong ? '<i class="bad" style="width:' + v.wrongPct + '%"></i>' : "") +
+        "</div>" +
+        '<div class="answer-legend">' +
+          '<div class="item ok"><span class="dot"></span><span class="lbl">Правильные</span><b class="n">' + v.correct + '</b><span class="pct">' + v.correctPct + "%</span></div>" +
+          '<div class="item bad"><span class="dot"></span><span class="lbl">Неправильные</span><b class="n">' + v.wrong + '</b><span class="pct">' + v.wrongPct + "%</span></div>" +
+        "</div>" +
+        '<div class="note">' + (v.answers ? "" : "Пока нет ответов. ") + "Считаются все отправленные ответы, включая повторы; открытие вопроса и повторное нажатие после ответа не учитываются.</div>" +
+      "</div>";
+  }
+
   function renderStats() {
     var st = overall();
     var letters = db().meta.letter_counts;
@@ -656,6 +705,8 @@
         '<div class="card pad"><div class="letter-table">' + letterRows + "</div>" +
           '<div class="note">Слова с ошибками: ' + mistakeCount + ". Ожидают повторения: " + st.due + ".</div>" +
         "</div>" +
+
+        answerStatsHtml() +
 
         '<div class="section-head"><h2>История тренировок</h2><span class="small muted">' + S.history.length + " " + UI.plural(S.history.length, ["запись", "записи", "записей"]) + "</span></div>" +
         histHtml +
@@ -789,10 +840,12 @@
   function renderSettings() {
     var s = S.settings;
     var present = Object.keys(db().meta.letter_counts);
+    var rangeLetters = String(Quiz.ALPHABET || "").split("");
     var poolSize = Quiz.pool().length;
     var modeNames = { single: "Одна", multi: "Несколько", range: "Диапазон", all: "Все" };
     var standalone = isStandalone();
     var swReady = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
+    var themeNow = (window.Theme && Theme.current()) || "newyear";
 
     var installBlock;
     if (standalone) {
@@ -815,11 +868,11 @@
     } else if (s.letters.mode === "range") {
       picker = '<div class="row wrap" style="margin-top:12px">' +
         '<label class="small muted">с</label>' +
-        '<select class="select" data-act="range-from">' + present.map(function (L) {
+        '<select class="select" data-act="range-from">' + rangeLetters.map(function (L) {
           return '<option value="' + esc(L) + '"' + (s.letters.from === L ? " selected" : "") + ">" + esc(L.toUpperCase()) + "</option>";
         }).join("") + "</select>" +
         '<label class="small muted">по</label>' +
-        '<select class="select" data-act="range-to">' + present.map(function (L) {
+        '<select class="select" data-act="range-to">' + rangeLetters.map(function (L) {
           return '<option value="' + esc(L) + '"' + (s.letters.to === L ? " selected" : "") + ">" + esc(L.toUpperCase()) + "</option>";
         }).join("") + "</select>" +
       "</div>";
@@ -872,6 +925,25 @@
               '<button class="switch' + (s.shuffle ? " on" : "") + '" data-act="toggle" data-key="shuffle" aria-label="Перемешивать слова"></button></div>' +
             '<div class="switch-row"><div class="lbl"><b>Экранная клавиатура</b><span>Помогает при вводе на телефоне</span></div>' +
               '<button class="switch' + (s.showKeyboard ? " on" : "") + '" data-act="toggle" data-key="showKeyboard" aria-label="Экранная клавиатура"></button></div>' +
+            '<div class="switch-row"><div class="lbl"><b>Раскладка клавиатуры</b><span>Влияет только на расположение клавиш</span></div>' +
+              '<div class="segmented">' +
+                '<button data-act="keyboard-layout" data-layout="alphabet" class="' + (s.keyboardLayout !== "ytsuken" ? "active" : "") + '">Алфавитная</button>' +
+                '<button data-act="keyboard-layout" data-layout="ytsuken" class="' + (s.keyboardLayout === "ytsuken" ? "active" : "") + '">ЙЦУКЕН</button>' +
+              "</div>" +
+            "</div>" +
+          "</div>" +
+        "</section>" +
+
+        '<section class="card setting">' +
+          '<div class="setting-head"><div><h3>Оформление</h3><p>Тема всего приложения. На ответы, прогресс и статистику не влияет.</p></div></div>' +
+          '<div class="setting-body">' +
+            '<div class="switch-row"><div class="lbl"><b>Тема</b><span>Меняется сразу, без перезапуска</span></div>' +
+              '<div class="segmented">' +
+                '<button data-act="theme" data-choice="normal" class="' + (themeNow === "normal" ? "active" : "") + '">Обычная</button>' +
+                '<button data-act="theme" data-choice="newyear" class="' + (themeNow === "newyear" ? "active" : "") + '">Новогодняя</button>' +
+              "</div>" +
+            "</div>" +
+            '<div class="note">Новогодняя тема действует до 20 января 2027 включительно. С 21 января включается обычная; новогоднюю можно выбрать вручную.</div>' +
           "</div>" +
         "</section>" +
 
@@ -1088,6 +1160,16 @@
       Store.touch();
       renderSettings();
     }
+    else if (act === "keyboard-layout") {
+      s.keyboardLayout = t.getAttribute("data-layout") === "ytsuken" ? "ytsuken" : "alphabet";
+      Store.touch();
+      renderSettings();
+    }
+    else if (act === "theme") {
+      var choice = t.getAttribute("data-choice") === "newyear" ? "newyear" : "normal";
+      if (window.Theme) Theme.set(choice);
+      else renderSettings();
+    }
     else if (act === "set-count") {
       s.count = parseInt(t.getAttribute("data-count"), 10) || 20;
       Store.touch();
@@ -1117,6 +1199,11 @@
       renderSettings();
     }
     else if (act === "filter-status") { wordsStatus = t.getAttribute("data-status"); renderWords(); }
+    else if (act === "stats-scope") {
+      var scope = t.getAttribute("data-scope");
+      statsScope = scope === "words" || scope === "accents" ? scope : "all";
+      renderStats();
+    }
     else if (act === "filter-letter") { wordsLetter = t.getAttribute("data-letter"); renderWords(); }
     else if (act === "toggle-reveal") { wordsReveal = !wordsReveal; renderWords(); }
     else if (act === "word-open") { openWord(t.getAttribute("data-fid")); }
@@ -1285,6 +1372,7 @@
     }).then(function (ok) {
       if (!ok) return;
       Store.reset();
+      if (window.Theme) Theme.reset();
       S = Store.state;
       lastResult = null;
       UI.toast("Статистика сброшена", "ok");
@@ -1331,6 +1419,7 @@
         if (!ok) return;
         Store.applyImport(res.state);
         S = Store.state;
+        if (res.theme && window.Theme) Theme.importData(res.theme);
         lastResult = null;
         UI.toast("Данные восстановлены", "ok");
         go("#/");

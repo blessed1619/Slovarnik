@@ -2,7 +2,8 @@
 (function (global) {
   "use strict";
 
-  var ALPHABET = "абвгдеёжзийклмнопрстуфхцчшщэюя";
+  var ALPHABET = (global.Keyboard && global.Keyboard.ALPHABET) ||
+    "абвгдеёжзийклмнопрстуфхцчшщъыьэюя";
 
   function db() { return global.SLOVA_DB; }
 
