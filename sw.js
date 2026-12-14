@@ -7,7 +7,7 @@
    не отправляет; сетевые запросы ограничены своим origin. */
 "use strict";
 
-var VERSION = "v3-f06b9116b6";
+var VERSION = "v3-91c0cfbeb8";
 var CACHE = "slovarnik-" + VERSION;
 var SHELL = [
   "./",
@@ -20,15 +20,19 @@ var SHELL = [
   "./js/srs.js",
   "./js/store.js",
   "./js/ui.js",
+  "./js/theme.js",
+  "./js/keyboard.js",
   "./js/quiz.js",
+  "./js/stats.js",
   "./js/accents.js",
   "./js/accents-ui.js",
   "./js/app.js",
-  "./icons/favicon.svg",
-  "./icons/icon-192.png",
-  "./icons/icon-512.png",
-  "./icons/icon-maskable-512.png",
-  "./icons/apple-touch-icon-180.png"
+  "./js/snow.js",
+  "./icons/ny2027-favicon.svg",
+  "./icons/ny2027-icon-192.png",
+  "./icons/ny2027-icon-512.png",
+  "./icons/ny2027-icon-maskable-512.png",
+  "./icons/ny2027-apple-touch-icon-180.png"
 ];
 
 self.addEventListener("install", function (event) {
